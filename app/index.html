@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>creator-ledger</title>
+<meta name="description" content="Local-first asset ledger for independent creators. One offline file, plain JSON data, no server, no account.">
+<style>
+  :root {
+    --bg: #f6f7f9; --surface: #ffffff; --text: #1a1d21; --muted: #5c6672;
+    --border: #dde2e8; --accent: #2563eb; --accent-text: #ffffff;
+    --danger: #dc2626; --chip: #eef2f7; --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12151a; --surface: #1b1f26; --text: #e8ebef; --muted: #9aa5b1;
+      --border: #2c333e; --accent: #3b82f6; --chip: #242b35;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 20px 16px 60px; }
+  header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; }
+  h1 { font-size: 22px; margin: 0; }
+  h1 .sub { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; }
+  button, .btn {
+    font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer;
+  }
+  button:hover, .btn:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+  button.danger { color: var(--danger); }
+  button.small { padding: 3px 10px; font-size: 13px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 20px 0; }
+  .stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; }
+  .stat .num { font-size: 24px; font-weight: 700; }
+  .stat .label { color: var(--muted); font-size: 13px; }
+  .stat .detail { color: var(--muted); font-size: 12px; margin-top: 4px; word-break: break-word; }
+  section.card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 16px;
+  }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .filters input[type="search"] { flex: 1 1 200px; }
+  input, select, textarea {
+    font: inherit; font-size: 14px; padding: 7px 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  .chip {
+    display: inline-block; padding: 1px 8px; border-radius: 999px;
+    background: var(--chip); font-size: 12px; white-space: nowrap;
+  }
+  .muted { color: var(--muted); }
+  .empty { color: var(--muted); padding: 18px 0; text-align: center; }
+  .row-actions { white-space: nowrap; }
+  a { color: var(--accent); }
+  dialog {
+    border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--surface); color: var(--text); padding: 20px;
+    width: min(480px, calc(100vw - 32px));
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .form-grid { display: grid; gap: 10px; }
+  .form-grid label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+  .form-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .totals { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .totals .chip { font-size: 14px; padding: 4px 12px; }
+  #toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: var(--text); color: var(--bg); padding: 9px 18px; border-radius: 999px;
+    font-size: 14px; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    max-width: calc(100vw - 32px); text-align: center;
+  }
+  #toast.show { opacity: 1; }
+  footer { color: var(--muted); font-size: 13px; margin-top: 24px; }
+  @media (max-width: 640px) {
+    .hide-mobile { display: none; }
+    th, td { padding: 7px 4px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>creator-ledger <span class="sub" data-i18n="tagline"></span></h1>
+    <div class="toolbar">
+      <button id="btn-lang" type="button">中文</button>
+      <button id="btn-sample" type="button" data-i18n="loadSample"></button>
+      <button id="btn-import" type="button" data-i18n="import"></button>
+      <button id="btn-export" type="button" data-i18n="export"></button>
+      <button id="btn-clear" type="button" class="danger" data-i18n="clearAll"></button>
+      <input id="file-input" type="file" accept="application/json,.json" hidden>
+    </div>
+  </header>
+
+  <div class="stats" id="stats"></div>
+
+  <section class="card">
+    <h2 data-i18n="assets"></h2>
+    <div class="filters">
+      <input id="search" type="search" data-i18n-placeholder="searchPlaceholder">
+      <select id="filter-type"></select>
+      <select id="filter-status"></select>
+      <select id="filter-platform"></select>
+      <button id="btn-add-asset" type="button" class="primary" data-i18n="addAsset"></button>
+    </div>
+    <div id="asset-list"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="balances"></h2>
+    <div class="totals" id="balance-totals"></div>
+    <div class="filters">
+      <button id="btn-add-balance" type="button" class="primary" data-i18n="addBalance"></button>
+    </div>
+    <div id="balance-list"></div>
+  </section>
+
+  <footer data-i18n="privacyNote"></footer>
+</div>
+
+<dialog id="asset-dialog">
+  <form method="dialog" id="asset-form">
+    <h2 id="asset-dialog-title"></h2>
+    <div class="form-grid">
+      <label><span data-i18n="name"></span><input name="name" required maxlength="200"></label>
+      <label><span data-i18n="type"></span><select name="type" id="asset-type-select"></select></label>
+      <label><span data-i18n="platform"></span><input name="platform" required maxlength="100"></label>
+      <label><span data-i18n="status"></span><select name="status" id="asset-status-select"></select></label>
+      <label><span data-i18n="url"></span><input name="url" maxlength="2000" placeholder="example.com/my-game"></label>
+      <label><span data-i18n="notes"></span><textarea name="notes" rows="3" maxlength="2000"></textarea></label>
+    </div>
+    <div class="form-actions">
+      <button type="button" data-close data-i18n="cancel"></button>
+      <button type="submit" class="primary" data-i18n="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="balance-dialog">
+  <form method="dialog" id="balance-form">
+    <h2 id="balance-dialog-title"></h2>
+    <div class="form-grid">
+      <label><span data-i18n="platform"></span><input name="platform" required maxlength="100"></label>
+      <label><span data-i18n="currency"></span><input name="currency" required maxlength="5" pattern="[A-Za-z]{3,5}" placeholder="USD"></label>
+      <label><span data-i18n="amount"></span><input name="amount" type="number" step="any" required></label>
+      <label><span data-i18n="note"></span><input name="note" maxlength="500"></label>
+    </div>
+    <div class="form-actions">
+      <button type="button" data-close data-i18n="cancel"></button>
+      <button type="submit" class="primary" data-i18n="save"></button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+/* creator-ledger app — single file, no network requests, data in localStorage.
+   Data format: see docs/data-format.md (format version 1). */
+
+const LEDGER_VERSION = 1;
+const STORAGE_KEY = 'creator-ledger:v1';
+const LANG_KEY = 'creator-ledger:lang';
+const ASSET_TYPES = ['game', 'video', 'article', 'novel', 'app', 'website', 'account', 'other'];
+const ASSET_STATUSES = ['draft', 'active', 'published', 'paused', 'archived'];
+
+const I18N = {
+  en: {
+    tagline: 'Your assets, accounts and balances across every platform — in one local file.',
+    loadSample: 'Load sample data', import: 'Import JSON', export: 'Export JSON', clearAll: 'Clear all',
+    assets: 'Assets', balances: 'Platform balances', addAsset: '+ Add asset', addBalance: '+ Add balance',
+    searchPlaceholder: 'Search name, platform, notes…',
+    allTypes: 'All types', allStatuses: 'All statuses', allPlatforms: 'All platforms',
+    name: 'Name', type: 'Type', platform: 'Platform', status: 'Status', url: 'Link', notes: 'Notes',
+    currency: 'Currency', amount: 'Amount', note: 'Note', updated: 'Updated',
+    edit: 'Edit', delete: 'Delete', cancel: 'Cancel', save: 'Save',
+    addAssetTitle: 'Add asset', editAssetTitle: 'Edit asset',
+    addBalanceTitle: 'Add balance', editBalanceTitle: 'Edit balance',
+    totalAssets: 'Assets', totalPlatforms: 'Platforms', totalBalances: 'Balance entries',
+    noAssets: 'No assets yet. Add one, or load the sample data to look around.',
+    noMatch: 'Nothing matches the current search / filters.',
+    noBalances: 'No balance entries yet.',
+    confirmDelete: 'Delete this entry?', confirmClear: 'Delete ALL ledger data in this browser?',
+    confirmSample: 'Replace current data with the fictional sample data?',
+    confirmImport: 'Replace current data with the imported file?',
+    saved: 'Saved.', deleted: 'Deleted.', cleared: 'All data cleared.',
+    sampleLoaded: 'Sample data loaded (fictional).', exported: 'Exported.',
+    imported: 'Imported.', importFailed: 'Import failed: ',
+    privacyNote: 'Privacy: everything stays in this browser (localStorage). No server, no account, no tracking. Export JSON to back up or move your data.',
+    types: { game: 'Game', video: 'Video', article: 'Article', novel: 'Novel', app: 'App', website: 'Website', account: 'Account', other: 'Other' },
+    statuses: { draft: 'Draft', active: 'Active', published: 'Published', paused: 'Paused', archived: 'Archived' },
+  },
+  zh: {
+    tagline: '把你在各平台的资产、账号和余额记在一处，全本地。',
+    loadSample: '载入示例数据', import: '导入 JSON', export: '导出 JSON', clearAll: '清空全部',
+    assets: '资产', balances: '平台余额', addAsset: '+ 添加资产', addBalance: '+ 添加余额',
+    searchPlaceholder: '搜索名称、平台、备注…',
+    allTypes: '全部类型', allStatuses: '全部状态', allPlatforms: '全部平台',
+    name: '名称', type: '类型', platform: '平台', status: '状态', url: '链接', notes: '备注',
+    currency: '币种', amount: '金额', note: '备注', updated: '更新时间',
+    edit: '编辑', delete: '删除', cancel: '取消', save: '保存',
+    addAssetTitle: '添加资产', editAssetTitle: '编辑资产',
+    addBalanceTitle: '添加余额', editBalanceTitle: '编辑余额',
+    totalAssets: '资产总数', totalPlatforms: '平台数', totalBalances: '余额条目',
+    noAssets: '还没有资产。添加一条，或先载入示例数据看看。',
+    noMatch: '没有符合当前搜索/筛选的条目。',
+    noBalances: '还没有余额条目。',
+    confirmDelete: '删除这条记录？', confirmClear: '删除此浏览器中的全部台账数据？',
+    confirmSample: '用虚构示例数据替换当前数据？',
+    confirmImport: '用导入文件替换当前数据？',
+    saved: '已保存。', deleted: '已删除。', cleared: '已清空。',
+    sampleLoaded: '示例数据已载入（虚构）。', exported: '已导出。',
+    imported: '已导入。', importFailed: '导入失败：',
+    privacyNote: '隐私：数据只存在此浏览器（localStorage），无服务器、无账号、无追踪。导出 JSON 即可备份或迁移。',
+    types: { game: '游戏', video: '视频', article: '图文', novel: '小说', app: '应用', website: '网站', account: '账号', other: '其他' },
+    statuses: { draft: '草稿', active: '进行中', published: '已发布', paused: '暂停', archived: '已归档' },
+  },
+};
+
+let lang = localStorage.getItem(LANG_KEY) || 'en';
+if (!I18N[lang]) lang = 'en';
+const t = () => I18N[lang];
+
+/* ---------- state ---------- */
+
+function emptyLedger() {
+  return { version: LEDGER_VERSION, assets: [], balances: [] };
+}
+
+function loadLedger() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return emptyLedger();
+    const data = JSON.parse(raw);
+    const check = validateLedger(data);
+    return check.ok ? data : emptyLedger();
+  } catch {
+    return emptyLedger();
+  }
+}
+
+let ledger = loadLedger();
+
+function persist() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
+}
+
+function uid() {
+  return Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 9);
+}
+
+function nowIso() {
+  return new Date().toISOString();
+}
+
+/* ---------- validation (mirrors tools/validate.mjs) ---------- */
+
+function validateLedger(data) {
+  const errors = [];
+  if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+    return { ok: false, errors: ['root must be a JSON object'] };
+  }
+  if (data.version !== LEDGER_VERSION) {
+    errors.push('version must be ' + LEDGER_VERSION + ' (got ' + JSON.stringify(data.version) + ')');
+  }
+  if (!Array.isArray(data.assets)) errors.push('assets must be an array');
+  else data.assets.forEach((a, i) => {
+    const p = 'assets[' + i + ']';
+    if (typeof a !== 'object' || a === null) { errors.push(p + ' must be an object'); return; }
+    if (!a.id) errors.push(p + '.id is required');
+    if (!a.name) errors.push(p + '.name is required');
+    if (!ASSET_TYPES.includes(a.type)) errors.push(p + '.type must be one of ' + ASSET_TYPES.join(', '));
+    if (!a.platform) errors.push(p + '.platform is required');
+    if (!ASSET_STATUSES.includes(a.status)) errors.push(p + '.status must be one of ' + ASSET_STATUSES.join(', '));
+  });
+  if (!Array.isArray(data.balances)) errors.push('balances must be an array');
+  else data.balances.forEach((b, i) => {
+    const p = 'balances[' + i + ']';
+    if (typeof b !== 'object' || b === null) { errors.push(p + ' must be an object'); return; }
+    if (!b.id) errors.push(p + '.id is required');
+    if (!b.platform) errors.push(p + '.platform is required');
+    if (!/^[A-Z]{3,5}$/.test(b.currency || '')) errors.push(p + '.currency must be an uppercase code like USD');
+    if (typeof b.amount !== 'number' || !Number.isFinite(b.amount)) errors.push(p + '.amount must be a number');
+  });
+  return { ok: errors.length === 0, errors };
+}
+
+function totalsByCurrency(balances) {
+  const totals = {};
+  for (const b of balances) {
+    totals[b.currency] = Math.round(((totals[b.currency] || 0) + b.amount) * 100) / 100;
+  }
+  return totals;
+}
+
+/* ---------- rendering ---------- */
+
+const $ = (id) => document.getElementById(id);
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+}
+
+function hrefFor(url) {
+  if (!url) return '';
+  return url.includes('://') ? url : 'https' + '://' + url;
+}
+
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._timer);
+  toast._timer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function applyI18n() {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t()[el.dataset.i18n] || el.dataset.i18n;
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    el.placeholder = t()[el.dataset.i18nPlaceholder] || '';
+  });
+  $('btn-lang').textContent = lang === 'en' ? '中文' : 'English';
+  fillSelect($('asset-type-select'), ASSET_TYPES, (v) => t().types[v]);
+  fillSelect($('asset-status-select'), ASSET_STATUSES, (v) => t().statuses[v]);
+  fillFilterSelects();
+}
+
+function fillSelect(select, values, label) {
+  const current = select.value;
+  select.innerHTML = values.map((v) => `<option value="${esc(v)}">${esc(label(v))}</option>`).join('');
+  if (values.includes(current)) select.value = current;
+}
+
+function fillFilterSelects() {
+  const platforms = [...new Set([
+    ...ledger.assets.map((a) => a.platform),
+    ...ledger.balances.map((b) => b.platform),
+  ])].filter(Boolean).sort();
+  const keep = (id) => $(id).value;
+  const type = keep('filter-type'), status = keep('filter-status'), platform = keep('filter-platform');
+  $('filter-type').innerHTML =
+    `<option value="">${esc(t().allTypes)}</option>` +
+    ASSET_TYPES.map((v) => `<option value="${v}">${esc(t().types[v])}</option>`).join('');
+  $('filter-status').innerHTML =
+    `<option value="">${esc(t().allStatuses)}</option>` +
+    ASSET_STATUSES.map((v) => `<option value="${v}">${esc(t().statuses[v])}</option>`).join('');
+  $('filter-platform').innerHTML =
+    `<option value="">${esc(t().allPlatforms)}</option>` +
+    platforms.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+  $('filter-type').value = type; $('filter-status').value = status; $('filter-platform').value = platform;
+}
+
+function renderStats() {
+  const platforms = new Set([
+    ...ledger.assets.map((a) => a.platform),
+    ...ledger.balances.map((b) => b.platform),
+  ]);
+  const byType = {};
+  for (const a of ledger.assets) byType[a.type] = (byType[a.type] || 0) + 1;
+  const typeDetail = Object.entries(byType)
+    .map(([k, v]) => `${t().types[k] || k} ${v}`).join(' · ');
+  const totals = totalsByCurrency(ledger.balances);
+  const totalsDetail = Object.entries(totals)
+    .map(([cur, amt]) => `${cur} ${amt.toFixed(2)}`).join(' · ');
+  $('stats').innerHTML = `
+    <div class="stat"><div class="num">${ledger.assets.length}</div>
+      <div class="label">${esc(t().totalAssets)}</div>
+      <div class="detail">${esc(typeDetail)}</div></div>
+    <div class="stat"><div class="num">${platforms.size}</div>
+      <div class="label">${esc(t().totalPlatforms)}</div></div>
+    <div class="stat"><div class="num">${ledger.balances.length}</div>
+      <div class="label">${esc(t().totalBalances)}</div>
+      <div class="detail">${esc(totalsDetail)}</div></div>`;
+}
+
+function filteredAssets() {
+  const q = $('search').value.trim().toLowerCase();
+  const type = $('filter-type').value;
+  const status = $('filter-status').value;
+  const platform = $('filter-platform').value;
+  return ledger.assets.filter((a) => {
+    if (type && a.type !== type) return false;
+    if (status && a.status !== status) return false;
+    if (platform && a.platform !== platform) return false;
+    if (q) {
+      const hay = [a.name, a.platform, a.notes, a.url].join(' ').toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+function renderAssets() {
+  const rows = filteredAssets();
+  const box = $('asset-list');
+  if (ledger.assets.length === 0) {
+    box.innerHTML = `<div class="empty">${esc(t().noAssets)}</div>`;
+    return;
+  }
+  if (rows.length === 0) {
+    box.innerHTML = `<div class="empty">${esc(t().noMatch)}</div>`;
+    return;
+  }
+  box.innerHTML = `<table><thead><tr>
+      <th>${esc(t().name)}</th><th>${esc(t().type)}</th><th>${esc(t().platform)}</th>
+      <th>${esc(t().status)}</th><th class="hide-mobile">${esc(t().notes)}</th><th></th>
+    </tr></thead><tbody>` +
+    rows.map((a) => `<tr>
+      <td>${a.url
+        ? `<a href="${esc(hrefFor(a.url))}" target="_blank" rel="noopener noreferrer">${esc(a.name)}</a>`
+        : esc(a.name)}</td>
+      <td><span class="chip">${esc(t().types[a.type] || a.type)}</span></td>
+      <td>${esc(a.platform)}</td>
+      <td><span class="chip">${esc(t().statuses[a.status] || a.status)}</span></td>
+      <td class="hide-mobile muted">${esc(a.notes || '')}</td>
+      <td class="row-actions">
+        <button type="button" class="small" data-edit-asset="${esc(a.id)}">${esc(t().edit)}</button>
+        <button type="button" class="small danger" data-delete-asset="${esc(a.id)}">${esc(t().delete)}</button>
+      </td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+function renderBalances() {
+  const totals = totalsByCurrency(ledger.balances);
+  $('balance-totals').innerHTML = Object.entries(totals)
+    .map(([cur, amt]) => `<span class="chip">${esc(cur)} ${amt.toFixed(2)}</span>`).join('');
+  const box = $('balance-list');
+  if (ledger.balances.length === 0) {
+    box.innerHTML = `<div class="empty">${esc(t().noBalances)}</div>`;
+    return;
+  }
+  box.innerHTML = `<table><thead><tr>
+      <th>${esc(t().platform)}</th><th>${esc(t().currency)}</th><th>${esc(t().amount)}</th>
+      <th class="hide-mobile">${esc(t().note)}</th>
+      <th class="hide-mobile">${esc(t().updated)}</th><th></th>
+    </tr></thead><tbody>` +
+    ledger.balances.map((b) => `<tr>
+      <td>${esc(b.platform)}</td><td>${esc(b.currency)}</td>
+      <td>${Number(b.amount).toFixed(2)}</td>
+      <td class="hide-mobile muted">${esc(b.note || '')}</td>
+      <td class="hide-mobile muted">${esc((b.updatedAt || '').slice(0, 10))}</td>
+      <td class="row-actions">
+        <button type="button" class="small" data-edit-balance="${esc(b.id)}">${esc(t().edit)}</button>
+        <button type="button" class="small danger" data-delete-balance="${esc(b.id)}">${esc(t().delete)}</button>
+      </td></tr>`).join('') +
+    '</tbody></table>';
+}
+
+function render() {
+  fillFilterSelects();
+  renderStats();
+  renderAssets();
+  renderBalances();
+}
+
+/* ---------- sample data (fictional) ---------- */
+
+function sampleLedger() {
+  const ts = nowIso();
+  return {
+    version: LEDGER_VERSION,
+    exportedAt: ts,
+    assets: [
+      { id: uid(), name: 'Pixel Harbor (sample game)', type: 'game', platform: 'Example Game Portal', status: 'published', url: 'example.com/pixel-harbor', notes: 'Fictional sample entry.', createdAt: ts, updatedAt: ts },
+      { id: uid(), name: 'Devlog channel (sample)', type: 'video', platform: 'Example Video Site', status: 'active', url: 'example.com/devlog', notes: 'Weekly devlog videos.', createdAt: ts, updatedAt: ts },
+      { id: uid(), name: 'The Clockwork Garden (sample novel)', type: 'novel', platform: 'Example Novel Platform', status: 'draft', url: '', notes: 'Chapter 12 in progress.', createdAt: ts, updatedAt: ts },
+      { id: uid(), name: 'Portfolio site (sample)', type: 'website', platform: 'Example Hosting', status: 'published', url: 'example.com', notes: '', createdAt: ts, updatedAt: ts },
+    ],
+    balances: [
+      { id: uid(), platform: 'Example Game Portal', currency: 'USD', amount: 12.5, note: 'Fictional sample balance.', updatedAt: ts },
+      { id: uid(), platform: 'Example Video Site', currency: 'USD', amount: 3.25, note: '', updatedAt: ts },
+      { id: uid(), platform: 'Example Novel Platform', currency: 'CNY', amount: 42, note: '', updatedAt: ts },
+    ],
+  };
+}
+
+/* ---------- asset CRUD ---------- */
+
+let editingAssetId = null;
+
+function openAssetDialog(asset) {
+  editingAssetId = asset ? asset.id : null;
+  $('asset-dialog-title').textContent = asset ? t().editAssetTitle : t().addAssetTitle;
+  const form = $('asset-form');
+  form.reset();
+  if (asset) {
+    form.name.value = asset.name;
+    form.type.value = asset.type;
+    form.platform.value = asset.platform;
+    form.status.value = asset.status;
+    form.url.value = asset.url || '';
+    form.notes.value = asset.notes || '';
+  }
+  $('asset-dialog').showModal();
+}
+
+$('asset-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  const fields = {
+    name: form.name.value.trim(),
+    type: form.type.value,
+    platform: form.platform.value.trim(),
+    status: form.status.value,
+    url: form.url.value.trim(),
+    notes: form.notes.value.trim(),
+  };
+  if (editingAssetId) {
+    const a = ledger.assets.find((x) => x.id === editingAssetId);
+    if (a) Object.assign(a, fields, { updatedAt: nowIso() });
+  } else {
+    ledger.assets.push({ id: uid(), ...fields, createdAt: nowIso(), updatedAt: nowIso() });
+  }
+  persist(); render();
+  $('asset-dialog').close();
+  toast(t().saved);
+});
+
+/* ---------- balance CRUD ---------- */
+
+let editingBalanceId = null;
+
+function openBalanceDialog(balance) {
+  editingBalanceId = balance ? balance.id : null;
+  $('balance-dialog-title').textContent = balance ? t().editBalanceTitle : t().addBalanceTitle;
+  const form = $('balance-form');
+  form.reset();
+  if (balance) {
+    form.platform.value = balance.platform;
+    form.currency.value = balance.currency;
+    form.amount.value = balance.amount;
+    form.note.value = balance.note || '';
+  }
+  $('balance-dialog').showModal();
+}
+
+$('balance-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const form = ev.target;
+  const fields = {
+    platform: form.platform.value.trim(),
+    currency: form.currency.value.trim().toUpperCase(),
+    amount: Number(form.amount.value),
+    note: form.note.value.trim(),
+  };
+  if (editingBalanceId) {
+    const b = ledger.balances.find((x) => x.id === editingBalanceId);
+    if (b) Object.assign(b, fields, { updatedAt: nowIso() });
+  } else {
+    ledger.balances.push({ id: uid(), ...fields, updatedAt: nowIso() });
+  }
+  persist(); render();
+  $('balance-dialog').close();
+  toast(t().saved);
+});
+
+/* ---------- import / export ---------- */
+
+function exportLedger() {
+  const payload = { ...ledger, version: LEDGER_VERSION, exportedAt: nowIso() };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'creator-ledger.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(t().exported);
+}
+
+async function importLedger(file) {
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (err) {
+    toast(t().importFailed + err.message);
+    return;
+  }
+  const check = validateLedger(data);
+  if (!check.ok) {
+    toast(t().importFailed + check.errors.join('; '));
+    return;
+  }
+  if ((ledger.assets.length || ledger.balances.length) && !confirm(t().confirmImport)) return;
+  ledger = { version: LEDGER_VERSION, assets: data.assets, balances: data.balances };
+  persist(); render();
+  toast(t().imported);
+}
+
+/* ---------- events ---------- */
+
+document.addEventListener('click', (ev) => {
+  const el = ev.target.closest('[data-edit-asset],[data-delete-asset],[data-edit-balance],[data-delete-balance],[data-close]');
+  if (!el) return;
+  if (el.hasAttribute('data-close')) {
+    el.closest('dialog').close();
+  } else if (el.dataset.editAsset) {
+    openAssetDialog(ledger.assets.find((a) => a.id === el.dataset.editAsset));
+  } else if (el.dataset.deleteAsset) {
+    if (!confirm(t().confirmDelete)) return;
+    ledger.assets = ledger.assets.filter((a) => a.id !== el.dataset.deleteAsset);
+    persist(); render(); toast(t().deleted);
+  } else if (el.dataset.editBalance) {
+    openBalanceDialog(ledger.balances.find((b) => b.id === el.dataset.editBalance));
+  } else if (el.dataset.deleteBalance) {
+    if (!confirm(t().confirmDelete)) return;
+    ledger.balances = ledger.balances.filter((b) => b.id !== el.dataset.deleteBalance);
+    persist(); render(); toast(t().deleted);
+  }
+});
+
+$('btn-add-asset').addEventListener('click', () => openAssetDialog(null));
+$('btn-add-balance').addEventListener('click', () => openBalanceDialog(null));
+$('btn-export').addEventListener('click', exportLedger);
+$('btn-import').addEventListener('click', () => $('file-input').click());
+$('file-input').addEventListener('change', (ev) => {
+  if (ev.target.files[0]) importLedger(ev.target.files[0]);
+  ev.target.value = '';
+});
+$('btn-sample').addEventListener('click', () => {
+  if ((ledger.assets.length || ledger.balances.length) && !confirm(t().confirmSample)) return;
+  ledger = sampleLedger();
+  persist(); render(); toast(t().sampleLoaded);
+});
+$('btn-clear').addEventListener('click', () => {
+  if (!confirm(t().confirmClear)) return;
+  ledger = emptyLedger();
+  persist(); render(); toast(t().cleared);
+});
+$('btn-lang').addEventListener('click', () => {
+  lang = lang === 'en' ? 'zh' : 'en';
+  localStorage.setItem(LANG_KEY, lang);
+  applyI18n(); render();
+});
+for (const id of ['search', 'filter-type', 'filter-status', 'filter-platform']) {
+  $(id).addEventListener('input', renderAssets);
+}
+
+/* ---------- init ---------- */
+
+applyI18n();
+render();
+</script>
+</body>
+</html>

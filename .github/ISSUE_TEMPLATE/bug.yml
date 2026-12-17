@@ -1,0 +1,21 @@
+name: Bug report
+description: Something in the app or validator does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please use fictional sample data only — never paste real account
+        names or balances.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Steps to reproduce, expected vs actual behavior.
+    validations:
+      required: true
+  - type: input
+    id: browser
+    attributes:
+      label: Browser / Node version
+      placeholder: e.g. Chrome 131, or Node 20 for the CLI validator

@@ -1,0 +1,36 @@
+{
+  "name": "creator-ledger",
+  "version": "0.1.0",
+  "description": "Local-first asset ledger for independent creators: one offline HTML file, plain JSON data, no server, no account.",
+  "type": "module",
+  "private": false,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/cy3329520/creator-ledger"
+  },
+  "homepage": "https://github.com/cy3329520/creator-ledger",
+  "keywords": [
+    "creator",
+    "ledger",
+    "local-first",
+    "offline",
+    "single-file",
+    "indie",
+    "asset-tracking"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "validate:sample": "node tools/validate.mjs examples/sample-ledger.json"
+  },
+  "files": [
+    "app",
+    "schema",
+    "docs",
+    "tools",
+    "examples"
+  ]
+}

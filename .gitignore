@@ -1,0 +1,7 @@
+node_modules/
+*.log
+.DS_Store
+# Personal ledger exports must never be committed
+creator-ledger.json
+*-ledger.json
+!examples/sample-ledger.json
