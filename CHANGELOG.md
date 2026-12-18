@@ -6,6 +6,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Validator now checks date fields (`exportedAt`, `createdAt`,
+  `updatedAt`) are ISO dates/datetimes and asset `url` is a plain web
+  address (bare domains still allowed; spaces and
+  `javascript:`/`data:` URLs rejected).
+
 ## [0.1.0] - 2026-12-17
 
 ### Added

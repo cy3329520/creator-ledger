@@ -35,6 +35,23 @@ function checkString(errors, path, value, { required = false, maxLength = 500 } 
   }
 }
 
+const DATE_RE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
+
+function checkDate(errors, path, value) {
+  if (value === undefined || value === '') return;
+  if (typeof value !== 'string' || !DATE_RE.test(value) || Number.isNaN(Date.parse(value))) {
+    errors.push(`${path}: must be an ISO date or datetime (e.g. 2026-01-01 or 2026-01-01T00:00:00.000Z)`);
+  }
+}
+
+function checkUrl(errors, path, value) {
+  if (value === undefined || value === '') return;
+  if (typeof value !== 'string') return; // type error already reported
+  if (/\s/.test(value) || /^(javascript|data|vbscript):/i.test(value)) {
+    errors.push(`${path}: must be a plain web address (no spaces, no javascript:/data: URLs)`);
+  }
+}
+
 function validateAsset(asset, i, errors, seenIds) {
   const p = `assets[${i}]`;
   if (!isPlainObject(asset)) {
@@ -55,9 +72,12 @@ function validateAsset(asset, i, errors, seenIds) {
     errors.push(`${p}.status: must be one of ${ASSET_STATUSES.join(', ')}`);
   }
   checkString(errors, `${p}.url`, asset.url, { maxLength: 2000 });
+  checkUrl(errors, `${p}.url`, asset.url);
   checkString(errors, `${p}.notes`, asset.notes, { maxLength: 2000 });
   checkString(errors, `${p}.createdAt`, asset.createdAt, { maxLength: 40 });
+  checkDate(errors, `${p}.createdAt`, asset.createdAt);
   checkString(errors, `${p}.updatedAt`, asset.updatedAt, { maxLength: 40 });
+  checkDate(errors, `${p}.updatedAt`, asset.updatedAt);
 }
 
 function validateBalance(balance, i, errors, seenIds) {
@@ -80,6 +100,7 @@ function validateBalance(balance, i, errors, seenIds) {
   }
   checkString(errors, `${p}.note`, balance.note, { maxLength: 500 });
   checkString(errors, `${p}.updatedAt`, balance.updatedAt, { maxLength: 40 });
+  checkDate(errors, `${p}.updatedAt`, balance.updatedAt);
 }
 
 /**
@@ -98,6 +119,7 @@ export function validateLedger(data) {
     );
   }
   checkString(errors, 'exportedAt', data.exportedAt, { maxLength: 40 });
+  checkDate(errors, 'exportedAt', data.exportedAt);
 
   if (!Array.isArray(data.assets)) {
     errors.push('assets: must be an array');

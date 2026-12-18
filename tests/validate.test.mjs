@@ -113,3 +113,21 @@ test('CLI exits non-zero for a missing file', () => {
     }),
   );
 });
+
+test('date fields must be ISO dates, url must be a plain web address', () => {
+  const asset = { id: 'a1', name: 'A', type: 'game', platform: 'P', status: 'active' };
+  const bad = validateLedger(minimal({
+    exportedAt: 'yesterday',
+    assets: [{ ...asset, url: 'javascript:alert(1)', createdAt: '01/02/2026', updatedAt: '2026-13-40' }],
+    balances: [{ id: 'b1', platform: 'P', currency: 'USD', amount: 1, updatedAt: 'soon' }],
+  }));
+  assert.equal(bad.ok, false);
+  for (const path of ['exportedAt', 'assets[0].url', 'assets[0].createdAt', 'assets[0].updatedAt', 'balances[0].updatedAt']) {
+    assert.ok(bad.errors.some((e) => e.startsWith(path)), path);
+  }
+  const good = validateLedger(minimal({
+    exportedAt: '2026-01-01T00:00:00.000Z',
+    assets: [{ ...asset, url: 'example.com/game', createdAt: '2026-01-01', updatedAt: '2026-01-02T10:30:00Z' }],
+  }));
+  assert.equal(good.ok, true, good.errors.join('; '));
+});
