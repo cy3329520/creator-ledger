@@ -131,3 +131,14 @@ test('date fields must be ISO dates, url must be a plain web address', () => {
   }));
   assert.equal(good.ok, true, good.errors.join('; '));
 });
+
+test('impossible calendar dates are rejected, leap day accepted', () => {
+  const asset = { id: 'a1', name: 'A', type: 'game', platform: 'P', status: 'active' };
+  for (const bad of ['2026-02-31', '2026-02-29', '2026-04-31', '2026-01-01T10:00:00Z'.replace('01-01', '02-30')]) {
+    const r = validateLedger(minimal({ assets: [{ ...asset, createdAt: bad }] }));
+    assert.equal(r.ok, false, bad);
+    assert.ok(r.errors.some((e) => e.startsWith('assets[0].createdAt')), bad);
+  }
+  const leap = validateLedger(minimal({ assets: [{ ...asset, createdAt: '2024-02-29' }] }));
+  assert.equal(leap.ok, true, leap.errors.join('; '));
+});

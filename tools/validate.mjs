@@ -41,6 +41,15 @@ function checkDate(errors, path, value) {
   if (value === undefined || value === '') return;
   if (typeof value !== 'string' || !DATE_RE.test(value) || Number.isNaN(Date.parse(value))) {
     errors.push(`${path}: must be an ISO date or datetime (e.g. 2026-01-01 or 2026-01-01T00:00:00.000Z)`);
+    return;
+  }
+  // Date.parse rolls impossible dates over (2026-02-31 -> 2026-03-03)
+  // instead of rejecting them, so verify the calendar date explicitly.
+  const [y, m, d] = value.slice(0, 10).split('-').map(Number);
+  const daysInMonth = [31, (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 29 : 28,
+    31, 30, 31, 30, 31, 31, 30, 31, 30, 31][m - 1];
+  if (m < 1 || m > 12 || d < 1 || d > daysInMonth) {
+    errors.push(`${path}: "${value.slice(0, 10)}" is not a real calendar date`);
   }
 }
 
