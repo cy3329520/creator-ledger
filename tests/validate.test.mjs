@@ -142,3 +142,18 @@ test('impossible calendar dates are rejected, leap day accepted', () => {
   const leap = validateLedger(minimal({ assets: [{ ...asset, createdAt: '2024-02-29' }] }));
   assert.equal(leap.ok, true, leap.errors.join('; '));
 });
+
+test('asset updatedAt before createdAt is rejected, equal/later accepted', () => {
+  const asset = { id: 'a1', name: 'A', type: 'game', platform: 'P', status: 'active' };
+  const bad = validateLedger(minimal({
+    assets: [{ ...asset, createdAt: '2026-02-01', updatedAt: '2026-01-01' }],
+  }));
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors.some((e) => e.startsWith('assets[0].updatedAt')), bad.errors.join('; '));
+  for (const updatedAt of ['2026-02-01', '2026-02-01T00:00:00Z', '2026-03-01']) {
+    const good = validateLedger(minimal({
+      assets: [{ ...asset, createdAt: '2026-02-01', updatedAt }],
+    }));
+    assert.equal(good.ok, true, `${updatedAt}: ${good.errors.join('; ')}`);
+  }
+});

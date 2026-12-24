@@ -87,6 +87,13 @@ function validateAsset(asset, i, errors, seenIds) {
   checkDate(errors, `${p}.createdAt`, asset.createdAt);
   checkString(errors, `${p}.updatedAt`, asset.updatedAt, { maxLength: 40 });
   checkDate(errors, `${p}.updatedAt`, asset.updatedAt);
+  // An asset cannot be updated before it was created; that ordering
+  // almost always means a hand-edited or clock-skewed export.
+  const created = Date.parse(asset.createdAt ?? '');
+  const updated = Date.parse(asset.updatedAt ?? '');
+  if (!Number.isNaN(created) && !Number.isNaN(updated) && updated < created) {
+    errors.push(`${p}.updatedAt: "${asset.updatedAt}" is before createdAt "${asset.createdAt}"`);
+  }
 }
 
 function validateBalance(balance, i, errors, seenIds) {

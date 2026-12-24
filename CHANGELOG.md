@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- Validator rejects an asset whose `updatedAt` is before its
+  `createdAt` (hand-edited or clock-skewed exports).
 - Validator now checks date fields (`exportedAt`, `createdAt`,
   `updatedAt`) are ISO dates/datetimes and asset `url` is a plain web
   address (bare domains still allowed; spaces and
