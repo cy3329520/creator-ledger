@@ -157,3 +157,19 @@ test('asset updatedAt before createdAt is rejected, equal/later accepted', () =>
     assert.equal(good.ok, true, `${updatedAt}: ${good.errors.join('; ')}`);
   }
 });
+
+test('whitespace-only required strings count as empty', () => {
+  const bad = validateLedger(minimal({
+    assets: [{ id: ' ', name: '  ', type: 'game', platform: '\t', status: 'draft' }],
+    balances: [{ id: 'b1', platform: ' ', currency: 'USD', amount: 1 }],
+  }));
+  assert.equal(bad.ok, false);
+  for (const path of ['assets[0].id', 'assets[0].name', 'assets[0].platform', 'balances[0].platform']) {
+    assert.ok(bad.errors.some((e) => e.startsWith(path)), path);
+  }
+  // Optional whitespace-only fields are simply absent, not errors.
+  const good = validateLedger(minimal({
+    assets: [{ id: 'a1', name: 'A', type: 'game', platform: 'P', status: 'active', url: ' ', notes: '  ' }],
+  }));
+  assert.equal(good.ok, true, good.errors.join('; '));
+});

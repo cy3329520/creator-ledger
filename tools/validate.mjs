@@ -24,7 +24,9 @@ function isPlainObject(v) {
 }
 
 function checkString(errors, path, value, { required = false, maxLength = 500 } = {}) {
-  if (value === undefined || value === '') {
+  // Whitespace-only counts as empty: a hand-edited export with id " "
+  // and name "  " previously validated as a real asset.
+  if (value === undefined || (typeof value === 'string' && value.trim() === '')) {
     if (required) errors.push(`${path}: is required and must be a non-empty string`);
     return;
   }
@@ -38,7 +40,7 @@ function checkString(errors, path, value, { required = false, maxLength = 500 } 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
 function checkDate(errors, path, value) {
-  if (value === undefined || value === '') return;
+  if (value === undefined || (typeof value === 'string' && value.trim() === '')) return;
   if (typeof value !== 'string' || !DATE_RE.test(value) || Number.isNaN(Date.parse(value))) {
     errors.push(`${path}: must be an ISO date or datetime (e.g. 2026-01-01 or 2026-01-01T00:00:00.000Z)`);
     return;
@@ -54,7 +56,7 @@ function checkDate(errors, path, value) {
 }
 
 function checkUrl(errors, path, value) {
-  if (value === undefined || value === '') return;
+  if (value === undefined || (typeof value === 'string' && value.trim() === '')) return;
   if (typeof value !== 'string') return; // type error already reported
   if (/\s/.test(value) || /^(javascript|data|vbscript):/i.test(value)) {
     errors.push(`${path}: must be a plain web address (no spaces, no javascript:/data: URLs)`);
