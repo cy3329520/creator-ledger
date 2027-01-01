@@ -168,8 +168,10 @@ export function summarize(data) {
   const totalsByCurrency = {};
   for (const b of data.balances ?? []) {
     if (b.platform) platforms.add(b.platform);
-    // Round to cents to avoid float noise like 0.30000000000000004.
-    totalsByCurrency[b.currency] = Math.round(((totalsByCurrency[b.currency] ?? 0) + b.amount) * 100) / 100;
+    // Round to 8 decimals to kill float noise (0.30000000000000004)
+    // without truncating crypto balances (USDT/BTC) to whole cents.
+    totalsByCurrency[b.currency] =
+      Math.round(((totalsByCurrency[b.currency] ?? 0) + b.amount) * 1e8) / 1e8;
   }
   return {
     assetCount: (data.assets ?? []).length,

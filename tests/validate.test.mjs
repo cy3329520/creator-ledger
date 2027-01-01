@@ -173,3 +173,13 @@ test('whitespace-only required strings count as empty', () => {
   }));
   assert.equal(good.ok, true, good.errors.join('; '));
 });
+
+test('summarize keeps sub-cent crypto precision in totals', () => {
+  const s = summarize(minimal({
+    balances: [
+      { id: 'b1', platform: 'P1', currency: 'USDT', amount: 0.12345678 },
+      { id: 'b2', platform: 'P2', currency: 'USDT', amount: 0.00000001 },
+    ],
+  }));
+  assert.equal(s.totalsByCurrency.USDT, 0.12345679);
+});
